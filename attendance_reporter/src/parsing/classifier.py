@@ -46,24 +46,6 @@ class ReportClassifier:
 
         text = ReportClassifier._normalize(cleaned_text)
 
-        is_type_a = any(
-            ReportClassifier._contains_phrase(text, marker)
-            for marker in ("TYPE A", "סוג A", "REPORT A")
-        )
-        is_type_b = any(
-            ReportClassifier._contains_phrase(text, marker)
-            for marker in ("TYPE B", "סוג B", "REPORT B")
-        )
-
-        if is_type_a and is_type_b:
-            raise ValueError("נמצאו בטקסט סימנים גם ל-Type A וגם ל-Type B.")
-
-        if is_type_a:
-            return ReportType.TYPE_A
-
-        if is_type_b:
-            return ReportType.TYPE_B
-
         score_a = ReportClassifier._calculate_score(
             text,
             ReportClassifier.TYPE_A_FEATURES,

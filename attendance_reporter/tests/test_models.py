@@ -28,7 +28,7 @@ def test_attendance_report_creation():
     report = AttendanceReport(
         report_id="REP-001",
         report_type=ReportType.TYPE_A,
-        rows=[row]
+        rows=(row,)
     )
     
     assert report.report_id == "REP-001"

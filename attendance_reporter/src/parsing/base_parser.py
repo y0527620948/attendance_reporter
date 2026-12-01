@@ -1,32 +1,48 @@
 from abc import ABC, abstractmethod
-from src.models.domain import AttendanceReport
+from datetime import date, datetime, time
+from typing import ClassVar
+
+from src.models.domain import AttendanceReport, AttendanceRow
+from src.models.enums import ReportType
+
 
 class BaseParser(ABC):
-    """
-    מחלקת בסיס אבסטרקטית לפענוח דוחות המיישמת את דפוס Template Method.
-    """
+    REPORT_TYPE: ClassVar[ReportType]
+    REPORT_ID: ClassVar[str]
 
     def parse(self, cleaned_text: str) -> AttendanceReport:
-
-        # שלב 1: פירוק לשורות או מבנים גולמיים
         raw_lines = self._split_into_lines(cleaned_text)
-        
-        # שלב 2: פענוח ספציפי לסוג הדוח (ממומש על ידי תת-המחלקה)
         rows = self._parse_rows(raw_lines)
+
+        return AttendanceReport(
+            report_id=self.REPORT_ID,
+            report_type=self.REPORT_TYPE,
+            rows=tuple(rows),
+            generated_at=datetime.now().isoformat(),
+        )
+
+    @staticmethod
+    def _parse_date(value: str) -> date:
+        try:
+            return datetime.strptime(value.strip(), "%Y-%m-%d").date()
+        except ValueError as error:
+            raise ValueError(f"תאריך לא תקין: {value}") from error
+
+    @staticmethod
+    def _parse_time(value: str) -> time:
+        try:
+            return datetime.strptime(value.strip(), "%H:%M").time()
+        except ValueError as error:
+            raise ValueError(f"שעה לא תקינה: {value}") from error
+
         
-        # שלב 3: הרכבת דוח הדומיין המלא
-        return self._build_report(rows, cleaned_text)
-
     def _split_into_lines(self, cleaned_text: str) -> list[str]:
-        return [line.strip() for line in cleaned_text.split('\n') if line.strip()]
+        return [
+            line.strip()
+            for line in cleaned_text.splitlines()
+            if line.strip()
+        ]
 
     @abstractmethod
-    def _parse_rows(self, raw_lines: list[str]) -> list:
+    def _parse_rows(self, raw_lines: list[str]) -> list[AttendanceRow]:
         pass
-
-    @abstractmethod
-    def _build_report(self, rows: list, cleaned_text: str) -> AttendanceReport:
-        pass
-
-
-

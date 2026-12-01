@@ -8,6 +8,7 @@ from src.transformation.invariants import (
     InvariantValidator,
     MAX_TIME_SHIFT_MINUTES,
 )
+from dataclasses import replace
 
 
 class TypeBTransformationStrategy(BaseTransformationStrategy):
@@ -48,26 +49,16 @@ class TypeBTransformationStrategy(BaseTransformationStrategy):
             h_125 = max(0.0, min(worked_hours - 8.0, 2.0))
             h_150 = max(0.0, worked_hours - 10.0)
 
-            summary_note = (
-                f"שעות: {worked_hours}h "
-                f"(100%:{h_100}, 125%:{h_125}, 150%:{h_150}) "
-                "[TypeB Strategy]"
-            )
 
-            new_row = AttendanceRow(
-                employee_id=row.employee_id,
-                employee_name=row.employee_name,
-                date=row.date,
-                status=row.status,
+            new_row = replace(
+                row,
                 check_in=new_check_in,
                 check_out=new_check_out,
-                notes=summary_note,
+                worked_hours=worked_hours,
+                hours_100=h_100,
+                hours_125=h_125,
+                hours_150=h_150,
             )
             transformed_rows.append(new_row)
 
-        return AttendanceReport(
-            report_id=report.report_id,
-            report_type=report.report_type,
-            rows=transformed_rows,
-            generated_at=report.generated_at,
-        )
+        return replace(report, rows=tuple(transformed_rows))

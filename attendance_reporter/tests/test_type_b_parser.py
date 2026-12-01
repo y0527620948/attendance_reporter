@@ -18,3 +18,16 @@ def test_type_b_parser():
     assert report.rows[0].employee_name == "שמעון צדיק"
     assert report.rows[0].status == AttendanceStatus.PRESENT
     assert "REMARK_TEST" in report.rows[0].notes
+
+import pytest
+
+
+def test_invalid_type_b_row_reports_error():
+    text = (
+        "מזהה עובד B: EMP-B001 | שם: שמעון צדיק | "
+        "תאריך: לא-תאריך | סטטוס: PRESENT | "
+        "כניסה: 09:00 | יציאה: 18:00"
+    )
+
+    with pytest.raises(ValueError, match="שורה לא תקינה בדוח Type B"):
+        TypeBParser().parse(text)

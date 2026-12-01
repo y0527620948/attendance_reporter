@@ -29,7 +29,7 @@ def test_run_integration_verification():
     report = AttendanceReport(
         report_id="REP-INT-001",
         report_type=ReportType.TYPE_A,
-        rows=[row],
+        rows=(row,),
         generated_at="2026-06-06"
     )
     

@@ -29,3 +29,51 @@ def test_invalid_invariant_time():
     )
     with pytest.raises(ValueError):
         InvariantValidator.validate_row(row)
+
+
+@pytest.mark.parametrize(
+    ("check_in", "check_out"),
+    [
+        (time(8, 0), None),
+        (None, time(17, 0)),
+    ],
+)
+def test_rejects_row_with_only_one_time(check_in, check_out):
+    row = AttendanceRow(
+        employee_id="E1001",
+        employee_name="ישראל",
+        date=date(2026, 6, 1),
+        status=AttendanceStatus.PRESENT,
+        check_in=check_in,
+        check_out=check_out,
+    )
+
+    with pytest.raises(ValueError):
+        InvariantValidator.validate_row(row)
+
+
+def test_allows_row_with_both_times_missing():
+    row = AttendanceRow(
+        employee_id="E1001",
+        employee_name="ישראל",
+        date=date(2026, 6, 1),
+        status=AttendanceStatus.PRESENT,
+        check_in=None,
+        check_out=None,
+    )
+
+    InvariantValidator.validate_row(row)
+
+
+def test_rejects_equal_times():
+    row = AttendanceRow(
+        employee_id="E1001",
+        employee_name="ישראל",
+        date=date(2026, 6, 1),
+        status=AttendanceStatus.PRESENT,
+        check_in=time(8, 0),
+        check_out=time(8, 0),
+    )
+
+    with pytest.raises(ValueError):
+        InvariantValidator.validate_row(row)        

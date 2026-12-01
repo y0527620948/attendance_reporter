@@ -1,13 +1,3 @@
-from enum import Enum, unique
+from src.models.domain import AttendanceStatus, ReportType
 
-@unique
-class ReportType(Enum):
-    TYPE_A = "TYPE_A"
-    TYPE_B = "TYPE_B"
-
-@unique
-class AttendanceStatus(Enum):
-    PRESENT = "PRESENT"
-    ABSENT = "ABSENT"
-    LATE = "LATE"
-    EXCUSED = "EXCUSED"
+__all__ = ["AttendanceStatus", "ReportType"]

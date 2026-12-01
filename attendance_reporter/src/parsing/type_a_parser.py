@@ -1,62 +1,84 @@
-from datetime import datetime, date, time
-from src.models.enums import ReportType, AttendanceStatus
-from src.models.domain import AttendanceRow, AttendanceReport
+from datetime import datetime
+
+from src.models.domain import AttendanceRow
+from src.models.enums import AttendanceStatus, ReportType
 from src.parsing.base_parser import BaseParser
 
+
 class TypeAParser(BaseParser):
-    """
-    פארסר ייעודי לפענוח דוחות מסוג A.
-    """
+    REPORT_TYPE = ReportType.TYPE_A
+    REPORT_ID = "REPORT-A-001"
 
     def _parse_rows(self, raw_lines: list[str]) -> list[AttendanceRow]:
         rows = []
-        for line in raw_lines:
-            # דוגמה לפורמט שורה: מזהה עובד: E1001 | שם: ישראל ישראלי | תאריך: 2026-06-01 | סטטוס: PRESENT | כניסה: 08:30 | יציאה: 17:00
-            if "מזהה עובד" in line or "E1001" in line or "PRESENT" in line:
-                try:
-                    parts = [p.strip() for p in line.split('|')]
-                    emp_id, emp_name, rep_date, status, check_in, check_out = "", "", date.today(), AttendanceStatus.PRESENT, None, None
-                    
-                    for part in parts:
-                        if "מזהה עובד" in part or part.startswith("E"):
-                            emp_id = part.split(':')[-1].strip() if ':' in part else part
-                        elif "שם" in part:
-                            emp_name = part.split(':')[-1].strip()
-                        elif "תאריך" in part:
-                            date_str = part.split(':')[-1].strip()
-                            rep_date = datetime.strptime(date_str, "%Y-%m-%d").date()
-                        elif "סטטוס" in part:
-                            status_str = part.split(':')[-1].strip().upper()
-                            # תיקון: שימוש ב-__members__ הנכון של פייתון
-                            status = AttendanceStatus[status_str] if status_str in AttendanceStatus.__members__ else AttendanceStatus.PRESENT
-                        elif "כניסה" in part:
-                            time_str = part.split(':')[-1].strip()
-                            if len(time_str) >= 5:
-                                check_in = datetime.strptime(time_str[:5], "%H:%M").time()
-                        elif "יציאה" in part:
-                            time_str = part.split(':')[-1].strip()
-                            if len(time_str) >= 5:
-                                check_out = datetime.strptime(time_str[:5], "%H:%M").time()
-                                
-                    if emp_id:
-                        row = AttendanceRow(
-                            employee_id=emp_id,
-                            employee_name=emp_name or "לא ידוע",
-                            date=rep_date,
-                            status=status,
-                            check_in=check_in,
-                            check_out=check_out
-                        )
-                        rows.append(row)
-                except Exception as e:
-                    # מומלץ להשאיר הדפסת דיבוג במידת הצורך, או להמשיך הלאה
-                    continue
-        return rows
 
-    def _build_report(self, rows: list, cleaned_text: str) -> AttendanceReport:
-        return AttendanceReport(
-            report_id="REPORT-A-001",
-            report_type=ReportType.TYPE_A,
-            rows=rows,
-            generated_at=datetime.now().isoformat()
-        )
+        for line in raw_lines:
+            if "מזהה עובד" not in line:
+                continue
+
+            fields = {}
+            for part in line.split("|"):
+                key, separator, value = part.partition(":")
+                if separator:
+                    fields[key.strip()] = value.strip()
+
+            required_fields = ("מזהה עובד", "שם", "תאריך", "סטטוס")
+            missing_fields = [
+                field for field in required_fields if not fields.get(field)
+            ]
+            if missing_fields:
+                raise ValueError(
+                    "בשורת נוכחות חסרים פרטים: " + ", ".join(missing_fields)
+                )
+
+            try:
+                row_date = self._parse_date(fields["תאריך"])
+                status = AttendanceStatus[fields["סטטוס"].upper()]
+            except (ValueError, KeyError) as error:
+                raise ValueError(
+                    "תאריך או סטטוס לא תקינים בשורת נוכחות."
+                ) from error
+
+            check_in_text = fields.get("כניסה")
+            check_out_text = fields.get("יציאה")
+
+            if status in (AttendanceStatus.PRESENT, AttendanceStatus.LATE):
+                if not check_in_text or not check_out_text:
+                    raise ValueError(
+                        "בשורת נוכחות חסרה שעת כניסה או שעת יציאה."
+                    )
+
+            if bool(check_in_text) != bool(check_out_text):
+                raise ValueError(
+                    "יש לציין גם שעת כניסה וגם שעת יציאה, או לא לציין אף אחת."
+                )
+
+            try:
+                check_in = (
+                    self._parse_time(check_in_text)
+                    if check_in_text
+                    else None
+                )
+                check_out = (
+                    self._parse_time(check_out_text)
+                    if check_out_text
+                    else None
+                )
+            except ValueError as error:
+                raise ValueError("שעת כניסה או יציאה אינה תקינה.") from error
+
+            if check_in and check_out and check_out <= check_in:
+                raise ValueError("שעת היציאה חייבת להיות אחרי שעת הכניסה.")
+
+            rows.append(
+                AttendanceRow(
+                    employee_id=fields["מזהה עובד"],
+                    employee_name=fields["שם"],
+                    date=row_date,
+                    status=status,
+                    check_in=check_in,
+                    check_out=check_out,
+                )
+            )
+
+        return rows

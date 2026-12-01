@@ -8,13 +8,15 @@ class InvariantValidator:
     """
     @staticmethod
     def validate_row(row: AttendanceRow) -> None:
-        # אינווריאנט 1: שעת יציאה חייבת להיות אחרי שעת כניסה (אם קיימות שתיהן)
-        if row.check_in and row.check_out:
-            in_datetime = datetime.combine(date.min, row.check_in)
-            out_datetime = datetime.combine(date.min, row.check_out)
-            if out_datetime <= in_datetime:
-                raise ValueError(f"אינווריאנט שגוי: שעת היציאה ({row.check_out}) חייבת להיות מאוחרת משעת הכניסה ({row.check_in}).")
+        if (row.check_in is None) != (row.check_out is None):
+            raise ValueError("יש לספק גם שעת כניסה וגם שעת יציאה, או להשאיר את שתיהן ריקות.")
 
+        if (
+            row.check_in is not None
+            and row.check_out is not None
+            and row.check_in >= row.check_out
+        ):
+            raise ValueError("שעת הכניסה חייבת להיות לפני שעת היציאה.")
     @staticmethod
     def calculate_worked_hours(check_in: time, check_out: time, break_minutes: int = 0) -> float:
         if not check_in or not check_out:
